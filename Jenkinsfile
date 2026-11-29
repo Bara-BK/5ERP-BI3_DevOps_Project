@@ -1,0 +1,43 @@
+pipeline {
+    agent any
+    environment {
+        DOCKERHUB_USER = 'barabk'
+        IMAGE          = '5erp-bi3_devops_project'
+    }
+    stages {
+        stage('Checkout') {
+            steps { checkout scm }
+        }
+        stage('Build') {
+            steps { dir('backend') { sh 'chmod +x mvnw && ./mvnw clean package -DskipTests' } }
+        }
+        stage('Test') {
+            steps { dir('backend') { sh './mvnw test' } }
+            post { always { junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml' } }
+        }
+        stage('SonarQube') {
+            steps {
+                dir('backend') {
+                    withCredentials([string(credentialsId: 'sonar-token', variable: 'TOKEN')]) {
+                        sh './mvnw sonar:sonar -Dsonar.host.url=http://localhost:9000 -Dsonar.token=$TOKEN'
+                    }
+                }
+            }
+        }
+        stage('Docker Build') {
+            steps { sh 'docker build -t $DOCKERHUB_USER/$IMAGE:latest backend' }
+        }
+        stage('Docker Push') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
+                                 usernameVariable: 'U', passwordVariable: 'P')]) {
+                    sh 'echo $P | docker login -u $U --password-stdin'
+                    sh 'docker push $DOCKERHUB_USER/$IMAGE:latest'
+                }
+            }
+        }
+        stage('Deploy') {
+            steps { sh 'docker compose up -d --force-recreate' }
+        }
+    }
+}
