@@ -46,5 +46,15 @@ services:
     depends_on:
       - prometheus
 
+  frontend:
+build:
+  context: ./frontend
+container_name: gp-frontend
+restart: unless-stopped
+ports:
+  - "4200:80"
+depends_on:
+  - app
+
 volumes:
   gp-mysql-data:

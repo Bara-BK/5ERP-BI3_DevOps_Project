@@ -3,6 +3,7 @@ pipeline {
     environment {
         DOCKERHUB_USER = 'barabk'
         IMAGE          = '5erp-bi3_devops_project'
+        FRONTEND_IMAGE = '5erp-bi3_devops_project_frontend'
     }
     stages {
         stage('Checkout') {
@@ -25,19 +26,23 @@ pipeline {
             }
         }
         stage('Docker Build') {
-            steps { sh 'docker build -t $DOCKERHUB_USER/$IMAGE:latest backend' }
+            steps {
+                sh 'docker build -t $DOCKERHUB_USER/$IMAGE:latest backend'
+                sh 'docker build -t $DOCKERHUB_USER/$FRONTEND_IMAGE:latest frontend'
+            }
         }
         stage('Docker Push') {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
                                  usernameVariable: 'U', passwordVariable: 'P')]) {
-                    sh 'echo $P | docker login -u $U --password-stdin'
+                    sh 'echo "$P" | docker login -u "$U" --password-stdin'
                     sh 'docker push $DOCKERHUB_USER/$IMAGE:latest'
+                    sh 'docker push $DOCKERHUB_USER/$FRONTEND_IMAGE:latest'
                 }
             }
         }
         stage('Deploy') {
-            steps { sh 'docker compose up -d --force-recreate' }
+            steps { sh 'docker compose up -d --build --force-recreate' }
         }
     }
 }
